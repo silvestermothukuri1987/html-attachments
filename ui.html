@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enhanced Chat Window</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+   /* <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script> */
+    <script src="https://cdn.jsdelivr.net/npm/marked@13.0.0/marked.min.js"></script>
+
+    <script>
+        function logout() {
+            // Basic Auth can't be "logged out" properly, so we trigger a 401 by requesting with bad creds
+            fetch(window.location.href, {
+                method: 'GET',
+                headers: {
+                    'Authorization': 'Basic ' + btoa('logout:logout')
+                }
+            }).then(() => {
+                alert("You are logged out (browser will ask for credentials again next time).");
+                location.reload();
+            });
+        }
+    </script>
+    <style>
+    /* ADD THIS block inside your <style> tag */
+
+/* Style for the new attachment button */
+.chat-input .chat-btn {
+    width: 50px;
+    height: 50px;
+    min-width: 50px;
+    padding: 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f0f4f8; /* Light background */
+    color: var(--primary-dark); /* Icon color */
+    font-size: 1.3rem;
+    cursor: pointer;
+    border: 1.5px solid var(--border-color);
+    box-shadow: 0 2px 8px var(--shadow-light);
+    transition: all var(--transition-speed);
+}
+
+.chat-input .chat-btn:hover {
+    background: #e3e9ef;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* Style for the file preview area */
+.file-preview {
+    padding: 8px 12px;
+    background: #e8f5e9; /* Light green background */
+    border-radius: 8px;
+    font-size: 0.9rem;
+    color: #333;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border: 1px solid var(--border-color);
+    margin-bottom: 8px; /* Space above message input */
+}
+
+.file-preview.hidden {
+    display: none;
+}
+
+.file-preview span {
+    /* Prevent long filenames from breaking layout */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 90%;
+}
+
+.file-preview .remove-file-btn {
+    font-size: 1.2rem;
+    font-weight: bold;
+    color: #888;
+    cursor: pointer;
+    margin-left: 10px;
+    transition: color 0.2s;
+}
+
+.file-preview .remove-file-btn:hover {
+    color: #d32f2f; /* Red on hover */
+}
+
+	    table {
+		  border-collapse: collapse;
+		  width: 100%;
+		  margin-top: 15px;
+		}
+		th, td {
+		  border: 1px solid #ddd;
+		  padding: 8px;
+		  text-align: left;
+		}
+		th {
+		  background-color: #10770e;
+		  font-weight: bold;
+		}
+        /* General body and image styles (from your original code) */
+        body {
+            background-color: #0b3d2c;
+            /* Your specified background color */
+            height: 100vh;
+            /* Full viewport height */
+            margin: 0;
+            display: flex;
+            /* Enable Flexbox */
+            justify-content: center;
+            /* Center horizontally */
+            align-items: center;
+            /* Center vertically */
+            position: relative;
+            /* Required for absolute positioning of child elements */
+            overflow: hidden;
+            /* Prevent body scroll if content overflows, though chat is fixed */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            /* Added font to body */
+            line-height: 1.6;
+            /* Added line-height to body */
+            color: #333;
+            /* Default text color, overridden by chat window */
+        }
+
+        img {
+            max-width: 100%;
+            /* Ensure the image is responsive */
+            height: auto;
+            /* Maintain aspect ratio */
+        }
+
+        /* --- Global Chat Styles & Variables (Green Theme) --- */
+        :root {
+            --primary-color: #2e8b57;
+            /* Sea Green - a vibrant green */
+            --primary-light: #5cb87f;
+            /* Lighter green for gradients */
+            --primary-dark: #1e5c3a;
+            /* Darker green for hover/accents */
+            --secondary-color: #4CAF50;
+            /* Another shade of green */
+            --background-light: #e8f5e9;
+            /* Very light green-grey for background */
+            --background-dark: #c8e6c9;
+            /* Slightly darker green-grey */
+            --text-color: #333;
+            /* Dark text for readability */
+            --border-color: #a5d6a7;
+            /* Greenish border */
+            --shadow-light: rgba(0, 0, 0, 0.08);
+            --shadow-medium: rgba(0, 0, 0, 0.15);
+            --transition-speed: 0.3s ease;
+            --input-bg: #ffffff;
+            /* Clean white for inputs */
+            --input-border-focus: var(--primary-color);
+        }
+
+        .demo-warning {
+            margin-top: 18px;
+            margin-bottom: 18px;
+            padding: 12px 24px;
+            background: #fff3cd;
+            color: #856404;
+            border: 1.5px solid #ffeeba;
+            border-radius: 8px;
+            font-size: 1.08rem;
+            font-weight: 600;
+            text-align: center;
+            max-width: 480px;
+            box-shadow: 0 2px 8px rgba(133, 100, 4, 0.08);
+        }
+
+        .center-content {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            /* Align to top */
+            width: 100vw;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+            min-height: unset;
+            /* Remove full height */
+            color: #f5f2f2;
+        }
+
+        .log-out {
+            position: absolute;
+            top: 24px;
+            right: 32px;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            background: none;
+            gap: 10px;
+        }
+
+        .log-out button {
+            background: linear-gradient(135deg, #2e8b57 0%, #4CAF50 100%);
+            color: #fff;
+            border: none;
+            border-radius: 25px;
+            padding: 12px 28px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            box-shadow: 0 4px 16px rgba(46, 139, 87, 0.18);
+            cursor: pointer;
+            transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+            outline: none;
+            letter-spacing: 0.5px;
+        }
+
+        .log-out button:hover {
+            background: linear-gradient(135deg, #1e5c3a 0%, #388e3c 100%);
+            transform: translateY(-2px) scale(1.04);
+            box-shadow: 0 8px 24px rgba(46, 139, 87, 0.25);
+        }
+
+
+
+        /* --- Chat Button --- */
+        .chat-circle-btn {
+            position: fixed;
+            bottom: 2.5rem;
+            /* Slightly further from bottom */
+            right: 2.5rem;
+            /* Slightly further from right */
+            width: 5rem;
+            /* Larger button */
+            height: 5rem;
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            border-radius: 50%;
+            box-shadow: 0 8px 25px var(--shadow-medium);
+            /* Stronger shadow */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 2.5rem;
+            /* Larger icon */
+            cursor: pointer;
+            z-index: 1001;
+            transition: all var(--transition-speed);
+            border: 4px solid rgba(255, 255, 255, 0.4);
+            /* Thicker, more prominent border */
+            animation: pulse 2s infinite ease-in-out;
+            line-height: 1;
+        }
+
+        .chat-circle-btn:hover {
+            transform: translateY(-5px) scale(1.08);
+            /* More pronounced lift and grow */
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+            background: linear-gradient(135deg, var(--primary-dark) 0%, var(--secondary-color) 100%);
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.03);
+            }
+
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        /* --- Floating Chat Container --- */
+        .floating-chat-container {
+            position: fixed;
+            bottom: 9rem;
+            /* Adjusted for larger button */
+            right: 2.5rem;
+            /* Adjusted for larger button */
+            width: 450px;
+            /* Wider */
+            max-width: 95vw;
+            /* Take more screen real estate */
+            height: 650px;
+            /* Taller */
+            max-height: 90vh;
+            /* Take more screen real estate */
+            background: linear-gradient(135deg, var(--background-light) 0%, #dcecdb 100%);
+            /* Greenish background */
+            border-radius: 25px;
+            /* Even more pronounced rounded corners */
+            box-shadow: 0 20px 50px var(--shadow-medium);
+            /* Deeper shadow */
+            display: flex;
+            flex-direction: column;
+            z-index: 1002;
+            animation: fadeInUp 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            border: 2px solid var(--border-color);
+            /* Thicker, softer border */
+
+            /* Resizing properties */
+            resize: both;
+            overflow: hidden;
+            min-width: 350px;
+            /* Increased min-width */
+            min-height: 400px;
+            /* Increased min-height */
+            /* cursor: nwse-resize; */
+        }
+
+        /* Class to hide the chat container via JS */
+        .floating-chat-container.hidden {
+            display: none;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(80px);
+            }
+
+            /* More pronounced animation */
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* --- Chat Header --- */
+        .floating-chat-container .chat-header {
+            padding: 20px 30px;
+            /* More padding */
+            font-size: 1.35rem;
+            /* Larger font */
+            font-weight: 700;
+            background: linear-gradient(90deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            color: #fff;
+            letter-spacing: 0.8px;
+            /* More spacing */
+            position: relative;
+            border-bottom: 1px solid var(--primary-dark);
+            display: flex;
+            flex-wrap: wrap;
+            /* Allow items to wrap to the next line */
+            align-items: center;
+            justify-content: space-between;
+            /* Distribute space between main title/status and close button */
+            cursor: grab;
+            /* Indicates header is draggable */
+            border-top-left-radius: 23px;
+            /* Match container radius */
+            border-top-right-radius: 23px;
+            /* Match container radius */
+        }
+
+        /* Group for main title and online status */
+        .chat-header .main-title-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            /* Space between title and online indicator */
+            flex-basis: 70%;
+            /* Allow it to take up a good portion of the width */
+            min-width: 150px;
+            /* Ensure it doesn't shrink too much */
+        }
+
+        /* Online Indicator */
+        .chat-header .online-indicator {
+            width: 12px;
+            height: 12px;
+            background-color: #4CAF50;
+            /* Bright green */
+            border-radius: 50%;
+            box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.4);
+            /* Subtle glow */
+            animation: pulse-online 1.5s infinite ease-out;
+        }
+
+        .chat-header .version-text {
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.8);
+            margin-left: auto;
+            /* Push version text to the right within its group */
+            padding-left: 10px;
+            /* Ensure space if it wraps */
+        }
+
+        @keyframes pulse-online {
+            0% {
+                box-shadow: 0 0 0 0 rgba(76, 175, 80, 0.4);
+            }
+
+            70% {
+                box-shadow: 0 0 0 6px rgba(76, 175, 80, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(76, 175, 80, 0);
+            }
+        }
+
+        .chat-header .user-id-display {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 1rem;
+            font-weight: 500;
+            opacity: 0.95;
+            color: rgba(255, 255, 255, 0.95);
+            flex-basis: 100%;
+            /* Force it to a new line if necessary */
+            margin-top: 10px;
+            /* Space from the line above */
+            padding-top: 5px;
+            /* Visual separation */
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+            /* Subtle separator line */
+        }
+
+        .chat-header .user-id-display.hidden {
+            display: none;
+        }
+
+        .chat-header .user-id-display span {
+            max-width: 180px;
+            /* Increased max width */
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .chat-header .edit-user-id-btn {
+            background: none;
+            border: none;
+            color: rgba(255, 255, 255, 0.95);
+            cursor: pointer;
+            font-size: 1.1rem;
+            /* Larger icon */
+            transition: color var(--transition-speed), transform 0.2s;
+            padding: 0;
+        }
+
+        .chat-header .edit-user-id-btn:hover {
+            color: #fff;
+            transform: scale(1.1);
+        }
+
+        /* --- Close Button --- */
+        .floating-chat-close {
+            font-size: 1.8rem;
+            /* Larger icon */
+            color: rgba(255, 255, 255, 0.95);
+            background: none;
+            border: none;
+            cursor: pointer;
+            z-index: 10;
+            opacity: 0.8;
+            transition: opacity var(--transition-speed), transform 0.2s;
+            /* No margin-left: auto; needed here as justify-content handles spacing */
+        }
+
+        .floating-chat-close:hover {
+            opacity: 1;
+            transform: rotate(90deg) scale(1.1);
+        }
+
+        /* Responsive adjustments for header */
+        @media (max-width: 768px) {
+            .floating-chat-container .chat-header {
+                padding: 15px 20px;
+                font-size: 1.2rem;
+            }
+
+            .chat-header .main-title-group {
+                flex-basis: 60%;
+            }
+
+            .chat-header .version-text {
+                font-size: 0.75rem;
+            }
+
+            .chat-header .user-id-display {
+                font-size: 0.9rem;
+                margin-top: 8px;
+            }
+
+            .chat-header .user-id-display span {
+                max-width: 100px;
+            }
+
+            .chat-header .edit-user-id-btn {
+                font-size: 1rem;
+            }
+
+            .floating-chat-close {
+                font-size: 1.5rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .floating-chat-container .chat-header {
+                padding: 12px 15px;
+                font-size: 1.1rem;
+            }
+
+            .chat-header .main-title-group {
+                flex-basis: 100%;
+                /* Force title and version to own line */
+                justify-content: flex-start;
+                margin-bottom: 5px;
+            }
+
+            .chat-header .version-text {
+                font-size: 0.7rem;
+                margin-left: 10px;
+                /* Keep it close to title */
+                padding-left: 0;
+            }
+
+            .chat-header .user-id-display {
+                font-size: 0.85rem;
+                margin-top: 5px;
+                flex-basis: 100%;
+                /* Ensure it's on its own line */
+                border-top: none;
+                /* Remove separator on very small screens if it looks too cramped */
+                padding-top: 0;
+            }
+
+            .chat-header .user-id-display span {
+                max-width: 80px;
+            }
+
+            .chat-header .edit-user-id-btn {
+                font-size: 0.9rem;
+            }
+
+            .floating-chat-close {
+                font-size: 1.3rem;
+                position: absolute;
+                /* Position explicitly to top right */
+                top: 10px;
+                right: 15px;
+            }
+        }
+
+        /* --- Chat Messages --- */
+        .chat-messages {
+            flex: 1;
+            padding: 25px 30px;
+            /* More padding */
+            overflow-y: auto;
+            background: transparent;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            /* More space between messages */
+            scroll-behavior: smooth;
+        }
+
+        /* Scrollbar styling */
+        .chat-messages::-webkit-scrollbar {
+            width: 10px;
+            /* Wider scrollbar */
+        }
+
+        .chat-messages::-webkit-scrollbar-track {
+            background: var(--background-light);
+            border-radius: 10px;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: var(--primary-light);
+            border-radius: 10px;
+            border: 3px solid var(--background-light);
+            /* Thicker border */
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb:hover {
+            background: var(--primary-color);
+        }
+
+        /* Message wrapper to handle avatar and bubble */
+        .message-wrapper {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            /* More space between avatar and message */
+        }
+
+        .message-wrapper.user {
+            flex-direction: row-reverse;
+        }
+
+        .message-avatar {
+            width: 35px;
+            /* Larger avatar */
+            height: 35px;
+            border-radius: 50%;
+            background: var(--primary-light);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            /* Larger font for avatar */
+            font-weight: 600;
+            flex-shrink: 0;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15);
+            /* Stronger shadow */
+        }
+
+        /* --- Message Bubbles --- */
+        .message {
+            max-width: 80%;
+            /* Slightly less width to ensure padding is visible */
+            padding: 16px 20px;
+            /* Increased padding */
+            border-radius: 20px;
+            /* More uniform rounding */
+            font-size: 1.1rem;
+            /* Slightly larger text */
+            line-height: 1.6;
+            box-shadow: 0 5px 15px var(--shadow-light);
+            /* Softer shadow */
+            word-break: break-word;
+            /* Ensure long words break */
+            position: relative;
+            transition: transform 0.2s ease-out;
+        }
+
+        .message strong {
+            font-weight: 600;
+        }
+
+        .message.user .message-content {
+            /* background: linear-gradient(135deg, #d4edda 0%, #b2dfdb 100%); Light green/teal for user */
+            color: #2c3e50;
+            border-bottom-right-radius: 8px;
+            /* Tail effect */
+            border-top-right-radius: 22px;
+            border-top-left-radius: 22px;
+            border-bottom-left-radius: 22px;
+            /* border: 1.5px solid #81c784; Greenish border */
+            animation: messageBounceInRight 0.3s ease-out;
+        }
+
+        .message.bot .message-content {
+            /* background: linear-gradient(135deg, #ffffff 0%, #f0f4f8 100%); Clean white/light grey */
+            color: #34495e;
+            border-bottom-left-radius: 8px;
+            /* Tail effect */
+            border-top-right-radius: 22px;
+            border-top-left-radius: 22px;
+            border-bottom-right-radius: 22px;
+            /* border: 1.5px solid #e0e7ef; */
+            animation: messageBounceInLeft 0.3s ease-out;
+        }
+
+        /* Subtle message entry animations */
+        @keyframes messageBounceInRight {
+            from {
+                opacity: 0;
+                transform: translateX(25px);
+            }
+
+            /* More pronounced animation */
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        @keyframes messageBounceInLeft {
+            from {
+                opacity: 0;
+                transform: translateX(-25px);
+            }
+
+            /* More pronounced animation */
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        /* --- Chat Input Area --- */
+        .chat-input {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            /* More space */
+            padding: 20px 30px 25px 30px;
+            /* More padding */
+            background: var(--background-light);
+            border-top: 1px solid var(--border-color);
+            border-bottom-left-radius: 23px;
+            /* Match container radius */
+            border-bottom-right-radius: 23px;
+            /* Match container radius */
+        }
+
+        /* User ID Input Section */
+        .chat-user-id-section {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            /* More space */
+            transition: max-height var(--transition-speed), opacity var(--transition-speed), padding var(--transition-speed);
+            max-height: 350px;
+            /* Increased max-height for transition */
+            overflow: visible;
+        }
+
+        .chat-user-id-section.hidden {
+            max-height: 0;
+            opacity: 0;
+            padding-top: 0;
+            padding-bottom: 0;
+            margin-bottom: 0;
+            pointer-events: none;
+        }
+
+        .chat-user-id-section label {
+            font-size: 1rem;
+            /* Slightly larger label */
+            color: #444;
+            /* Darker color */
+            font-weight: 500;
+        }
+
+        .chat-user-id-section input {
+            width: 100%;
+            padding: 10px 15px;
+            /* More padding */
+            border-radius: 12px;
+            /* Softer corners */
+            border: 1.5px solid var(--border-color);
+            font-size: 1rem;
+            background: var(--input-bg);
+            outline: none;
+            transition: border-color var(--transition-speed), box-shadow var(--transition-speed);
+        }
+
+        .chat-user-id-section input:focus {
+            border-color: var(--input-border-focus);
+            box-shadow: 0 0 0 4px rgba(46, 139, 87, 0.15);
+            /* Green glow */
+        }
+
+        /* Main Message Input Section */
+        .message-input-area {
+            display: flex;
+            align-items: flex-end;
+            gap: 12px;
+            /* More space */
+        }
+
+        #userInput {
+            flex-grow: 1;
+            padding: 14px 18px;
+            /* More padding */
+            border-radius: 15px;
+            /* Softer corners */
+            border: 1.5px solid var(--border-color);
+            font-size: 1.05rem;
+            /* Slightly larger text */
+            background: var(--input-bg);
+            outline: none;
+            resize: vertical;
+            min-height: 50px;
+            /* Increased min-height */
+            max-height: 150px;
+            /* Increased max-height */
+            transition: border-color var(--transition-speed), box-shadow var(--transition-speed);
+        }
+
+        #userInput:focus {
+            border-color: var(--input-border-focus);
+            background: #fafffa;
+            /* Very light green tint on focus */
+            box-shadow: 0 0 0 5px rgba(46, 139, 87, 0.2);
+            /* Stronger green glow */
+        }
+
+        /* Send Button (Icon only) */
+        .chat-input button#sendBtn {
+            width: 50px;
+            /* Larger button */
+            height: 50px;
+            /* Larger button */
+            min-width: 50px;
+            padding: 0;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(90deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            color: #fff;
+            font-size: 1.5rem;
+            /* Larger icon */
+            cursor: pointer;
+            box-shadow: 0 4px 12px var(--shadow-light);
+            /* Stronger shadow */
+            transition: all var(--transition-speed);
+        }
+
+        .chat-input button#sendBtn:hover {
+            background: linear-gradient(90deg, var(--primary-dark) 0%, var(--secondary-color) 100%);
+            transform: translateY(-2px) scale(1.08);
+            /* More pronounced lift and grow */
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+        }
+
+        .chat-input button#sendBtn:active {
+            transform: translateY(0) scale(0.95);
+            /* More pronounced press effect */
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        /* --- Responsive Adjustments --- */
+        @media (max-width: 768px) {
+            .chat-circle-btn {
+                bottom: 2rem;
+                right: 2rem;
+                width: 4.5rem;
+                height: 4.5rem;
+                font-size: 2.2rem;
+            }
+
+            .floating-chat-container {
+                bottom: 8rem;
+                right: 2rem;
+                width: 95vw;
+                /* Take more width on smaller screens */
+                height: 80vh;
+                /* Adjust height */
+                max-width: 95vw;
+                max-height: 90vh;
+                border-radius: 20px;
+                min-width: 320px;
+                min-height: 380px;
+            }
+
+            .floating-chat-container .chat-header {
+                padding: 18px 25px;
+                font-size: 1.25rem;
+            }
+
+            .chat-header .user-id-display span {
+                max-width: 120px;
+            }
+
+            .floating-chat-close {
+                font-size: 1.6rem;
+            }
+
+            .chat-messages {
+                padding: 20px 25px;
+                gap: 15px;
+            }
+
+            .message {
+                font-size: 1rem;
+                padding: 14px 18px;
+                max-width: 85%;
+            }
+
+            .chat-input {
+                padding: 16px 25px 20px 25px;
+                gap: 10px;
+            }
+
+            .chat-user-id-section input,
+            #userInput {
+                padding: 10px 15px;
+                font-size: 0.95rem;
+            }
+
+            .chat-input button#sendBtn {
+                width: 45px;
+                height: 45px;
+                min-width: 45px;
+                font-size: 1.3rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .chat-circle-btn {
+                bottom: 1.5rem;
+                right: 1.5rem;
+                width: 4rem;
+                height: 4rem;
+                font-size: 2rem;
+            }
+
+            .floating-chat-container {
+                bottom: 6.5rem;
+                right: 1rem;
+                left: 1rem;
+                margin: 0 auto;
+                width: calc(100% - 2rem);
+                height: 85vh;
+                max-height: 95vh;
+                border-radius: 18px;
+                min-width: unset;
+                /* Allow it to shrink further on very small screens */
+                min-height: unset;
+                /* Allow it to shrink further on very small screens */
+            }
+
+            .floating-chat-container .chat-header {
+                padding: 15px 20px;
+                font-size: 1.1rem;
+            }
+
+            .chat-header .user-id-display span {
+                max-width: 90px;
+            }
+
+            .floating-chat-close {
+                font-size: 1.4rem;
+            }
+
+            .chat-messages {
+                padding: 15px 20px;
+                gap: 12px;
+            }
+
+            .message {
+                font-size: 0.9rem;
+                padding: 12px 16px;
+                border-radius: 18px;
+            }
+
+            .message.user .message-content {
+                border-bottom-right-radius: 6px;
+            }
+
+            .message.bot .message-content {
+                border-bottom-left-radius: 6px;
+            }
+
+            .chat-input {
+                padding: 12px 20px 15px 20px;
+                gap: 8px;
+            }
+
+            .chat-user-id-section input,
+            #userInput {
+                padding: 9px 12px;
+                font-size: 0.88rem;
+                border-radius: 10px;
+            }
+
+            .chat-input button#sendBtn {
+                width: 40px;
+                height: 40px;
+                min-width: 40px;
+                font-size: 1.2rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="center-content">
+        <h1>Welcome to the Demo UI</h1>
+        <div class="demo-warning">
+            ⚠️ This page is for demo purposes only. Do not share or use it further
+        </div>
+        <div class="log-out">
+            <button class="button-link" onclick="location.href='load-test'">Load testing</button>        
+            <button onclick="logout()">Logout</button>
+            
+        </div>
+        
+        </div>
+         
+    <img src="https://brandlogos.net/wp-content/uploads/2022/02/ahold_delhaize-logo-brandlogos.net_.png"
+        alt="Ahold Delhaize Logo" />
+
+    <div class="chat-circle-btn" id="chatCircleBtn">
+        <i class="fa-solid fa-comments"></i>
+    </div>
+
+    <div class="floating-chat-container hidden" id="chatContainer">
+        <div class="chat-header">
+            <div class="main-title-group">
+                <span>People Agent</span>
+                <div class="online-indicator"></div> <span class="version-text">1.0.0-SNAPSHOT:19092025</span>
+            </div>
+            <div class="user-id-display hidden" id="userIdDisplay">
+                <span>User: <span id="displayedUserId"></span></span>
+                <button class="edit-user-id-btn" id="editUserIdBtn" title="Edit User ID">
+                    <i class="fa-solid fa-pencil"></i> </button>
+            </div>
+            <button class="floating-chat-close" id="chatCloseBtn" title="Close"></button>
+        </div>
+
+        <div class="chat-messages" id="chatMessages">
+            <div class="message-wrapper bot">
+                <div class="message-avatar">B</div>
+                <div class="message bot">
+                    <div class="message-content">Hello! How can I help you today?</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-input">
+            <div class="chat-user-id-section" id="userIdInputSection">
+                <label for="chatUserId">Please enter your User ID:</label>
+                <input type="text" id="chatUserId" placeholder="e.g., guest123" autocomplete="off">
+                <label for="chatClientId">Please enter your Client ID:</label>
+                <input type="text" id="chatClientId" placeholder="Client ID" autocomplete="off">
+                <label for="chatClientSecret">Please enter your Client Secret:</label>
+                <input type="password" id="chatClientSecret" placeholder="Client Secret" autocomplete="off">
+
+            </div>
+<div class="file-preview hidden" id="filePreview"></div>
+
+<div class="message-input-area">
+    
+    <button id="attachBtn" class="chat-btn" title="Attach file">
+        <i class="fa-solid fa-paperclip"></i>
+    </button>
+    
+    <input type="file" id="fileInput" hidden>
+
+    <textarea id="userInput" placeholder="Type your message..." rows="1"></textarea>
+    <button id="sendBtn">
+        <i class="fa-solid fa-paper-plane"></i> 
+    </button>
+</div>
+        </div>
+    </div>
+
+    <script>
+
+    const MULE_API_URL = 'http://localhost:8081/v1/query'
+    // Keep a separate upload URL variable (some code expects MULE_UPLOAD_URL).
+    // For now we alias it to the API URL so code doesn't throw ReferenceError.
+    const MULE_UPLOAD_URL = MULE_API_URL;
+        // const CLIENT_ID = 'id';     // Replace with your actual client_id
+        // const CLIENT_SECRET = 'secret'; // Replace with your actual client_secret
+
+        // --- END OF CHANGES (Configuration) ---
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const chatCircleBtn = document.getElementById('chatCircleBtn');
+            const chatContainer = document.getElementById('chatContainer');
+            const chatCloseBtn = document.getElementById('chatCloseBtn');
+            const userIdInputSection = document.getElementById('userIdInputSection');
+            const chatUserIdInput = document.getElementById('chatUserId');
+            const userIdDisplay = document.getElementById('userIdDisplay');
+            const displayedUserIdSpan = document.getElementById('displayedUserId');
+            const editUserIdBtn = document.getElementById('editUserIdBtn');
+            const userInput = document.getElementById('userInput');
+            const sendBtn = document.getElementById('sendBtn');
+            const chatMessages = document.getElementById('chatMessages');
+            const chatHeader = chatContainer.querySelector('.chat-header'); // Get the header for dragging
+            const chatClientIdInput = document.getElementById('chatClientId');
+            const chatClientSecretInput = document.getElementById('chatClientSecret');
+            // ... after chatClientSecretInput
+const attachBtn = document.getElementById('attachBtn');
+const fileInput = document.getElementById('fileInput');
+const filePreview = document.getElementById('filePreview');
+
+            
+            const USER_ID_STORAGE_KEY = 'chatUserId';
+            const CLIENT_ID_STORAGE_KEY = 'chatClientId';
+            const CLIENT_SECRET_STORAGE_KEY = 'chatClientSecret';
+
+            // --- Helper Functions ---
+            function saveUserId(userId) {
+                if (userId) {
+                    localStorage.setItem(USER_ID_STORAGE_KEY, userId);
+                } else {
+                    localStorage.removeItem(USER_ID_STORAGE_KEY);
+                }
+            }
+            // Update saveUserId to save all three
+            function saveUserCredentials(userId, clientId, clientSecret) {
+                if (userId) localStorage.setItem(USER_ID_STORAGE_KEY, userId);
+                if (clientId) localStorage.setItem(CLIENT_ID_STORAGE_KEY, clientId);
+                if (clientSecret) localStorage.setItem(CLIENT_SECRET_STORAGE_KEY, clientSecret);
+            }
+
+            function getUserId() {
+                return localStorage.getItem(USER_ID_STORAGE_KEY);
+            }
+            function getClientId() {
+                return localStorage.getItem(CLIENT_ID_STORAGE_KEY);
+            }
+            function getClientSecret() {
+                return localStorage.getItem(CLIENT_SECRET_STORAGE_KEY);
+            }
+
+            function appendMessage(sender, text) {
+                const messageWrapper = document.createElement('div');
+                messageWrapper.classList.add('message-wrapper', sender);
+
+                const avatar = document.createElement('div');
+                avatar.classList.add('message-avatar');
+                avatar.textContent = sender === 'user' ? 'U' : 'B'; // 'U' for User, 'B' for Bot
+
+                const messageDiv = document.createElement('div');
+                messageDiv.classList.add('message', sender);
+
+                const messageContent = document.createElement('div');
+                messageContent.classList.add('message-content'); // New div for content within message bubble
+
+                if (typeof text === 'object') {
+                    // For debugging: display JSON objects nicely
+                    messageContent.innerHTML = `<pre><code>${JSON.stringify(text, null, 2)}</code></pre>`;
+                } else if (sender === 'bot') {
+                    // Render Markdown for bot messages
+                    messageContent.innerHTML = marked.parse(text);
+                } else {
+                    messageContent.textContent = text;  // Now only the content goes here, no "strong You/Bot"
+                }
+
+                messageDiv.appendChild(messageContent);
+                messageWrapper.appendChild(avatar);
+                messageWrapper.appendChild(messageDiv); // Append messageDiv to wrapper AFTER avatar
+
+                chatMessages.appendChild(messageWrapper);
+                chatMessages.scrollTop = chatMessages.scrollHeight; // Scroll to bottom
+            }
+// ADD THIS new helper function
+function clearFileInput() {
+    fileInput.value = null; // Clears the selected file
+    filePreview.innerHTML = '';
+    filePreview.classList.add('hidden');
+}
+            function toggleChatWindow() {
+                // Toggle the 'hidden' class to show/hide the chat container
+                const isHidden = chatContainer.classList.toggle('hidden');
+
+                if (!isHidden) {
+                    // If chat is now visible, update UI and focus
+                    updateUserIdUI();
+                    if (!getUserId()) {
+                        chatUserIdInput.focus(); // Focus on ID input if not set
+                    } else {
+                        userInput.focus(); // Focus on message input if ID is set
+                    }
+                }
+            }
+
+            function updateUserIdUI() {
+                const userId = getUserId();
+                const clientId = getClientId();
+                const clientSecret = getClientSecret();
+                if (userId && clientId && clientSecret) {
+                    userIdInputSection.classList.add('hidden'); // Hide input section
+                    userIdDisplay.classList.remove('hidden');    // Show display in header
+                    displayedUserIdSpan.textContent = userId;
+                } else {
+                    userIdInputSection.classList.remove('hidden'); // Show input section
+                    userIdDisplay.classList.add('hidden');       // Hide display in header
+                    displayedUserIdSpan.textContent = '';
+                }
+            }
+
+            // --- Event Listeners ---
+
+            // Toggle chat window on circle button click
+            chatCircleBtn.addEventListener('click', toggleChatWindow);
+
+            // Close chat window
+            chatCloseBtn.addEventListener('click', () => {
+                chatContainer.classList.add('hidden'); // Ensure it's hidden
+            });
+// --- Event Listeners ---
+
+// ... (existing chatCircleBtn and chatCloseBtn listeners) ...
+
+// ADD these listeners for file attachment
+attachBtn.addEventListener('click', () => {
+    fileInput.click(); // Trigger the hidden file input
+});
+
+fileInput.addEventListener('change', () => {
+    const file = fileInput.files[0];
+    if (file) {
+        // Show the preview
+        filePreview.innerHTML = `
+            <span>${file.name}</span>
+            <span class="remove-file-btn" title="Remove file">&times;</span>
+        `;
+        filePreview.classList.remove('hidden');
+
+        // Add a listener to the new "remove" button
+        filePreview.querySelector('.remove-file-btn').addEventListener('click', (e) => {
+            e.stopPropagation(); // Stop event from bubbling
+            clearFileInput();
+        });
+    } else {
+        clearFileInput();
+    }
+});
+
+// ... (existing User ID input and editUserIdBtn listeners) ...
+            // Handle User ID input
+            [chatUserIdInput, chatClientIdInput, chatClientSecretInput].forEach(input => {
+                input.addEventListener('keypress', (event) => {
+                    if (event.key === 'Enter') {
+                        const userId = chatUserIdInput.value.trim();
+                        const clientId = chatClientIdInput.value.trim();
+                        const clientSecret = chatClientSecretInput.value.trim();
+                        if (userId && clientId && clientSecret) {
+                            saveUserCredentials(userId, clientId, clientSecret);
+                            updateUserIdUI();
+                            userInput.focus();
+                        } else {
+                            alert('Please enter User ID, Client ID, and Client Secret.');
+                        }
+                    }
+                });
+            });
+
+            // Update editUserIdBtn click to clear all three
+            editUserIdBtn.addEventListener('click', () => {
+                // Clear only User ID from storage
+                saveUserCredentials('', getClientId(), getClientSecret());
+                // Clear only User ID input field
+                chatUserIdInput.value = '';
+                // Keep Client ID and Secret as they are
+                chatClientIdInput.value = getClientId() || '';
+                chatClientSecretInput.value = getClientSecret() || '';
+                // Show the input section and hide the display
+                userIdInputSection.classList.remove('hidden');
+                userIdDisplay.classList.add('hidden');
+                displayedUserIdSpan.textContent = '';
+                // Focus the first input
+                chatUserIdInput.focus();
+            });
+
+            // Send Message
+            sendBtn.addEventListener('click', () => {
+                sendMessage();
+            });
+
+            // Send message on Enter key (Shift+Enter for new line)
+            userInput.addEventListener('keypress', (event) => {
+                if (event.key === 'Enter' && !event.shiftKey) {
+                    event.preventDefault(); // Prevent new line
+                    sendMessage();
+                }
+            });
+
+            // ⚠️ REPLACE your old sendMessage function with this one
+async function sendMessage() {
+    const messageText = userInput.value.trim();
+    const file = fileInput.files[0]; // Get the selected file
+
+    // Check for user credentials
+    const userId = getUserId();
+    const clientId = getClientId();
+    const clientSecret = getClientSecret();
+
+    if (!userId || !clientId || !clientSecret) {
+        alert('Please set your User ID, Client ID, and Client Secret first!');
+        chatUserIdInput.focus();
+        return;
+    }
+
+    // Don't send if both text and file are empty
+    if (!messageText && !file) {
+        return;
+    }
+
+    // Append a message to the UI
+    // If only a file, show file name. Otherwise, show text.
+    appendMessage('user', messageText || `Attached: ${file.name}`);
+    
+    // Clear the text input and file input from the UI
+    userInput.value = '';
+    userInput.style.height = '50px';
+    clearFileInput(); // Our new helper function
+
+    // Show "Thinking..." message
+    const thinkingWrapper = document.createElement('div');
+    thinkingWrapper.classList.add('message-wrapper', 'bot');
+    thinkingWrapper.innerHTML = `
+        <div class="message-avatar">B</div>
+        <div class="message bot">
+            <div class="message-content"><em>Thinking...</em></div>
+        </div>
+    `;
+    chatMessages.appendChild(thinkingWrapper);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+
+    // --- FormData and Fetch Logic ---
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => {
+        controller.abort();
+    }, 300000); // 5-minute timeout
+
+    try {
+        // 1. Create FormData
+        const formData = new FormData();
+        formData.append('message', messageText); // Add the text message
+
+        // 2. Add the file if it exists
+        if (file) {
+            // The third argument is the filename, which is important
+            formData.append('attachment', file, file.name);
+        }
+
+        // 3. Send the request
+        const response = await fetch(MULE_UPLOAD_URL, { // ⚠️ Note: Using the new URL
+            method: 'POST',
+            headers: {
+                // NO 'Content-Type' header. The browser sets it automatically
+                // for multipart/form-data when using FormData.
+                'session': userId,
+                'client-id': clientId,
+                'client-secret': clientSecret
+            },
+            body: formData, // Send the FormData object as the body
+            signal: controller.signal
+        });
+
+        clearTimeout(timeoutId);
+
+        if (!response.ok) {
+            const errorBody = await response.text();
+            throw new Error(`HTTP error! Status: ${response.status} - ${errorBody}`);
+        }
+
+        const contentType = response.headers.get('Content-Type');
+        let data;
+        if (contentType && contentType.includes('application/json')) {
+            data = await response.json();
+        } else {
+            data = await response.text();
+        }
+
+        const botResponseText = typeof data === 'object' ? JSON.stringify(data, null, 2) : data;
+
+        // Replace "Thinking..." with actual response
+        thinkingWrapper.querySelector('.message-content').innerHTML = marked.parse(botResponseText);
+
+    } catch (error) {
+        clearTimeout(timeoutId);
+        if (error.name === 'AbortError') {
+            thinkingWrapper.querySelector('.message-content').textContent = '⚠️ Request to API timed out. Please try again.';
+        } else {
+            thinkingWrapper.querySelector('.message-content').textContent = `⚠️ Error contacting the server: ${error.message || 'Unknown error'}`;
+        }
+    }
+}
+            // Adjust textarea height dynamically
+            userInput.addEventListener('input', () => {
+                userInput.style.height = 'auto'; // Reset height
+                userInput.style.height = userInput.scrollHeight + 'px'; // Set to scroll height
+            });
+
+            // --- Drag Functionality for Chat Window ---
+            let isDragging = false;
+            let offsetX, offsetY;
+
+            chatHeader.addEventListener('mousedown', (e) => {
+                // Only allow dragging with the left mouse button
+                if (e.button === 0) {
+                    isDragging = true;
+                    offsetX = e.clientX - chatContainer.getBoundingClientRect().left;
+                    offsetY = e.clientY - chatContainer.getBoundingClientRect().top;
+
+                    // Add event listeners to document to handle dragging outside the header
+                    document.addEventListener('mousemove', onMouseMove);
+                    document.addEventListener('mouseup', onMouseUp);
+
+                    // Prevent text selection during drag
+                    e.preventDefault();
+
+                    // Set cursor to 'grabbing' during drag
+                    chatHeader.style.cursor = 'grabbing';
+                    chatContainer.style.userSelect = 'none'; // Prevent text selection
+                }
+            });
+
+            function onMouseMove(e) {
+                if (!isDragging) return;
+
+                // Calculate new position
+                let newLeft = e.clientX - offsetX;
+                let newTop = e.clientY - offsetY;
+
+                // Clamp to viewport boundaries
+                newLeft = Math.max(0, Math.min(newLeft, window.innerWidth - chatContainer.offsetWidth));
+                newTop = Math.max(0, Math.min(newTop, window.innerHeight - chatContainer.offsetHeight));
+
+                // Apply new position
+                chatContainer.style.left = `${newLeft}px`;
+                chatContainer.style.top = `${newTop}px`;
+                chatContainer.style.right = 'auto'; // Disable right/bottom positioning when dragging
+                chatContainer.style.bottom = 'auto';
+            }
+
+            function onMouseUp() {
+                isDragging = false;
+                document.removeEventListener('mousemove', onMouseMove);
+                document.removeEventListener('mouseup', onMouseUp);
+                chatHeader.style.cursor = 'grab'; // Reset cursor
+                chatContainer.style.userSelect = 'auto'; // Re-enable text selection
+
+                // Store the final position (optional, for persistence)
+                // localStorage.setItem('chatWindowLeft', chatContainer.style.left);
+                // localStorage.setItem('chatWindowTop', chatContainer.style.top);
+            }
+
+            // Initialize UI on load
+            updateUserIdUI();
+            // Initially hide chat container until button is clicked
+            chatContainer.classList.add('hidden');
+
+            // Set header cursor to grab initially
+            chatHeader.style.cursor = 'grab';
+        });
+    </script>
+</body>
+
+</html>
